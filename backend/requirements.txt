@@ -1,0 +1,19 @@
+fastapi==0.118.0
+uvicorn[standard]==0.37.0
+python-dotenv==1.1.0
+pydantic-settings==2.6.1
+python-multipart==0.0.17
+
+# AI stack
+langchain
+langchain-core
+langchain-openai
+langchain-qdrant
+langchain-community
+langchain-text-splitters
+langgraph
+openai
+
+# document loading
+pymupdf
+qdrant-client
