@@ -4,6 +4,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
+from app.db import ensure_session, record_paper
 from app.models import PapersListResponse, UploadResponse
 from app.paper_loader import load_document
 from app.vector_store import add_paper, list_titles
@@ -28,6 +29,9 @@ async def upload_paper(file: UploadFile = File(...), session_id: str | None = Fo
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     finally:
         Path(tmp_path).unlink(missing_ok=True)
+
+    ensure_session(session_id)
+    record_paper(session_id, title, len(chunks))
 
     return UploadResponse(session_id=session_id, title=title, chunks_indexed=len(chunks))
 

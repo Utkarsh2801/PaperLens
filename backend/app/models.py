@@ -25,3 +25,23 @@ class ChatResponse(BaseModel):
 class PapersListResponse(BaseModel):
     session_id: str
     titles: list[str]
+
+
+class SessionSummary(BaseModel):
+    session_id: str
+    created_at: str
+    titles: list[str]
+    last_message_preview: str | None
+    message_count: int
+
+
+class MessageRecord(BaseModel):
+    role: str
+    content: str
+    sources: list[SourceChunk]
+    created_at: str
+
+
+class SessionMessagesResponse(BaseModel):
+    session_id: str
+    messages: list[MessageRecord]

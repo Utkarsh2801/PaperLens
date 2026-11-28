@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException
 
+from app.db import record_message
 from app.models import ChatRequest, ChatResponse, SourceChunk
 from app.rag_graph import answer_question
 from app.vector_store import list_titles
@@ -18,4 +19,8 @@ async def chat(request: ChatRequest) -> ChatResponse:
         SourceChunk(title=doc.metadata.get("title", "unknown"), snippet=doc.page_content[:200])
         for doc in documents
     ]
+
+    record_message(request.session_id, "user", request.message)
+    record_message(request.session_id, "assistant", answer, [s.model_dump() for s in sources])
+
     return ChatResponse(answer=answer, sources=sources)
