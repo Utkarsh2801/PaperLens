@@ -16,6 +16,21 @@ export interface ChatResponse {
   sources: SourceChunk[];
 }
 
+export interface SessionSummary {
+  session_id: string;
+  created_at: string;
+  titles: string[];
+  last_message_preview: string | null;
+  message_count: number;
+}
+
+export interface MessageRecord {
+  role: "user" | "assistant";
+  content: string;
+  sources: SourceChunk[];
+  created_at: string;
+}
+
 async function parseError(res: Response): Promise<string> {
   try {
     const body = await res.json();
@@ -43,4 +58,17 @@ export async function askQuestion(sessionId: string, message: string): Promise<C
   });
   if (!res.ok) throw new Error(await parseError(res));
   return res.json();
+}
+
+export async function listSessions(): Promise<SessionSummary[]> {
+  const res = await fetch(`${API_URL}/sessions`);
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export async function getSessionMessages(sessionId: string): Promise<MessageRecord[]> {
+  const res = await fetch(`${API_URL}/sessions/${sessionId}/messages`);
+  if (!res.ok) throw new Error(await parseError(res));
+  const body = await res.json();
+  return body.messages;
 }
