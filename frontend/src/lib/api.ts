@@ -72,3 +72,12 @@ export async function getSessionMessages(sessionId: string): Promise<MessageReco
   const body = await res.json();
   return body.messages;
 }
+
+export async function deletePaper(sessionId: string, title: string): Promise<string[]> {
+  const res = await fetch(`${API_URL}/papers/${sessionId}/${encodeURIComponent(title)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  const body = await res.json();
+  return body.titles;
+}

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   askQuestion,
+  deletePaper,
   getSessionMessages,
   listSessions,
   uploadPaper,
@@ -32,6 +33,7 @@ export default function Home() {
   const [uploading, setUploading] = useState(false);
   const [asking, setAsking] = useState(false);
   const [loadingSession, setLoadingSession] = useState(false);
+  const [deletingTitle, setDeletingTitle] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -63,7 +65,13 @@ export default function Home() {
       setPapers(summary?.titles ?? []);
       localStorage.setItem(LAST_SESSION_KEY, id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load session");
+      // A stale/removed session_id (e.g. left over in localStorage) shouldn't block the UI;
+      // silently fall back to a blank "new session" state instead of showing an error.
+      if (err instanceof Error && err.message === "Unknown session") {
+        localStorage.removeItem(LAST_SESSION_KEY);
+      } else {
+        setError(err instanceof Error ? err.message : "Failed to load session");
+      }
     } finally {
       setLoadingSession(false);
     }
@@ -93,6 +101,21 @@ export default function Home() {
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  async function handleDeletePaper(title: string) {
+    if (!sessionId) return;
+    setDeletingTitle(title);
+    setError(null);
+    try {
+      const remaining = await deletePaper(sessionId, title);
+      setPapers(remaining);
+      await refreshSessions();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete paper");
+    } finally {
+      setDeletingTitle(null);
     }
   }
 
@@ -171,8 +194,20 @@ export default function Home() {
             {papers.length > 0 && (
               <ul className="mt-3 flex flex-wrap gap-2">
                 {papers.map((title, i) => (
-                  <li key={i} className="rounded-full bg-neutral-100 px-3 py-1 text-xs text-neutral-700">
+                  <li
+                    key={i}
+                    className="flex items-center gap-1.5 rounded-full bg-neutral-100 px-3 py-1 text-xs text-neutral-700"
+                  >
                     {title}
+                    <button
+                      onClick={() => handleDeletePaper(title)}
+                      disabled={deletingTitle === title}
+                      aria-label={`Delete ${title}`}
+                      title={`Delete ${title}`}
+                      className="text-neutral-400 hover:text-red-600 disabled:opacity-40"
+                    >
+                      {deletingTitle === title ? "…" : "×"}
+                    </button>
                   </li>
                 ))}
               </ul>
