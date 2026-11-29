@@ -4,10 +4,12 @@ from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
+from app.db import delete_paper as db_delete_paper
 from app.db import ensure_session, record_paper
 from app.models import PapersListResponse, UploadResponse
 from app.paper_loader import load_document
 from app.vector_store import add_paper, list_titles
+from app.vector_store import delete_paper as vs_delete_paper
 
 router = APIRouter(prefix="/papers", tags=["papers"])
 
@@ -39,4 +41,14 @@ async def upload_paper(file: UploadFile = File(...), session_id: str | None = Fo
 @router.get("/{session_id}", response_model=PapersListResponse)
 async def get_papers(session_id: str) -> PapersListResponse:
     """List the papers indexed under a session."""
+    return PapersListResponse(session_id=session_id, titles=list_titles(session_id))
+
+
+@router.delete("/{session_id}/{title:path}", response_model=PapersListResponse)
+async def delete_paper(session_id: str, title: str) -> PapersListResponse:
+    """Delete a paper (all its chunks) from a session, by title."""
+    deleted = vs_delete_paper(session_id, title)
+    if not deleted:
+        raise HTTPException(status_code=404, detail=f"Paper not found in this session: {title}")
+    db_delete_paper(session_id, title)
     return PapersListResponse(session_id=session_id, titles=list_titles(session_id))

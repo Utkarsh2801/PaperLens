@@ -2,7 +2,7 @@ from langchain_core.documents import Document
 from langchain_openai import OpenAIEmbeddings
 from langchain_qdrant import QdrantVectorStore
 from qdrant_client import QdrantClient
-from qdrant_client.models import Distance, VectorParams
+from qdrant_client.models import Distance, FieldCondition, Filter, MatchValue, PayloadSchemaType, VectorParams
 
 from app.config import get_settings
 
@@ -16,9 +16,23 @@ _qdrant_client = QdrantClient(
     timeout=120,
 )
 
+_TITLE_FIELD = "metadata.title"
+
 
 def _collection_name(session_id: str) -> str:
     return f"paperlens_{session_id.replace('-', '_')}"
+
+
+def _ensure_title_index(collection_name: str) -> None:
+    """Qdrant requires a payload index to filter by a field; create it if missing (idempotent)."""
+    try:
+        _qdrant_client.create_payload_index(
+            collection_name=collection_name,
+            field_name=_TITLE_FIELD,
+            field_schema=PayloadSchemaType.KEYWORD,
+        )
+    except Exception:
+        pass  # index already exists
 
 
 def _get_vectorstore(session_id: str) -> QdrantVectorStore:
@@ -28,6 +42,7 @@ def _get_vectorstore(session_id: str) -> QdrantVectorStore:
             collection_name=collection_name,
             vectors_config=VectorParams(size=settings.embedding_dim, distance=Distance.COSINE),
         )
+        _ensure_title_index(collection_name)
     return QdrantVectorStore(
         client=_qdrant_client,
         collection_name=collection_name,
@@ -70,3 +85,20 @@ def list_titles(session_id: str) -> list[str]:
         if offset is None:
             break
     return titles
+
+
+def delete_paper(session_id: str, title: str) -> bool:
+    """Delete all chunks belonging to a paper (by title) from a session's collection.
+
+    Returns True if the paper existed and was deleted, False if no matching chunks were found.
+    """
+    collection_name = _collection_name(session_id)
+    if not _qdrant_client.collection_exists(collection_name):
+        return False
+    _ensure_title_index(collection_name)  # collections created before this feature may lack it
+    paper_filter = Filter(must=[FieldCondition(key=_TITLE_FIELD, match=MatchValue(value=title))])
+    existing, _ = _qdrant_client.scroll(collection_name=collection_name, scroll_filter=paper_filter, limit=1)
+    if not existing:
+        return False
+    _qdrant_client.delete(collection_name=collection_name, points_selector=paper_filter)
+    return True

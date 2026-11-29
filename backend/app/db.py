@@ -71,6 +71,11 @@ def record_paper(session_id: str, title: str, chunks_indexed: int) -> None:
         )
 
 
+def delete_paper(session_id: str, title: str) -> None:
+    with _connect() as conn:
+        conn.execute("DELETE FROM papers WHERE session_id = ? AND title = ?", (session_id, title))
+
+
 def record_message(session_id: str, role: str, content: str, sources: list[dict] | None = None) -> None:
     with _connect() as conn:
         conn.execute(
