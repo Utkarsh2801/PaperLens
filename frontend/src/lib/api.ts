@@ -60,6 +60,58 @@ export async function askQuestion(sessionId: string, message: string): Promise<C
   return res.json();
 }
 
+export interface StreamHandlers {
+  onToken: (token: string) => void;
+  onDone: (sources: SourceChunk[]) => void;
+  onError: (message: string) => void;
+}
+
+/** POST to /chat/stream and parse the Server-Sent Events response as it arrives. */
+export async function askQuestionStream(
+  sessionId: string,
+  message: string,
+  handlers: StreamHandlers,
+): Promise<void> {
+  const res = await fetch(`${API_URL}/chat/stream`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ session_id: sessionId, message }),
+  });
+  if (!res.ok || !res.body) {
+    handlers.onError(await parseError(res));
+    return;
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    const events = buffer.split("\n\n");
+    buffer = events.pop() ?? "";
+
+    for (const rawEvent of events) {
+      const line = rawEvent.trim();
+      if (!line.startsWith("data:")) continue;
+      const payload = line.slice("data:".length).trim();
+      if (!payload) continue;
+
+      const event = JSON.parse(payload) as
+        | { type: "token"; content: string }
+        | { type: "done"; sources: SourceChunk[] }
+        | { type: "error"; message: string };
+
+      if (event.type === "token") handlers.onToken(event.content);
+      else if (event.type === "done") handlers.onDone(event.sources);
+      else if (event.type === "error") handlers.onError(event.message);
+    }
+  }
+}
+
 export async function listSessions(): Promise<SessionSummary[]> {
   const res = await fetch(`${API_URL}/sessions`);
   if (!res.ok) throw new Error(await parseError(res));

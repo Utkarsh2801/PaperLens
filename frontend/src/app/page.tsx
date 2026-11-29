@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import {
-  askQuestion,
+  askQuestionStream,
   deletePaper,
   getSessionMessages,
   listSessions,
@@ -123,14 +125,34 @@ export default function Home() {
     e.preventDefault();
     if (!input.trim() || !sessionId) return;
     const question = input.trim();
-    setMessages((prev) => [...prev, { role: "user", content: question }]);
+    // Push the user message plus an empty assistant placeholder that we fill in
+    // token-by-token as the stream arrives.
+    setMessages((prev) => [...prev, { role: "user", content: question }, { role: "assistant", content: "" }]);
     setInput("");
     setAsking(true);
     setError(null);
+
+    function appendToLastAssistant(update: (m: ChatMessage) => ChatMessage) {
+      setMessages((prev) => {
+        const next = [...prev];
+        next[next.length - 1] = update(next[next.length - 1]);
+        return next;
+      });
+    }
+
     try {
-      const result = await askQuestion(sessionId, question);
-      setMessages((prev) => [...prev, { role: "assistant", content: result.answer, sources: result.sources }]);
-      await refreshSessions();
+      await askQuestionStream(sessionId, question, {
+        onToken: (token) => {
+          appendToLastAssistant((m) => ({ ...m, content: m.content + token }));
+        },
+        onDone: (sources) => {
+          appendToLastAssistant((m) => ({ ...m, sources }));
+          void refreshSessions();
+        },
+        onError: (message) => {
+          setError(message);
+        },
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to get an answer");
     } finally {
@@ -139,9 +161,9 @@ export default function Home() {
   }
 
   return (
-    <div className="flex min-h-screen bg-neutral-50 text-neutral-900">
-      <aside className="flex w-64 shrink-0 flex-col border-r border-neutral-200 bg-white">
-        <div className="border-b border-neutral-200 p-4">
+    <div className="flex h-screen overflow-hidden bg-neutral-50 text-neutral-900">
+      <aside className="flex h-full w-64 shrink-0 flex-col overflow-hidden border-r border-neutral-200 bg-white">
+        <div className="shrink-0 border-b border-neutral-200 p-4">
           <h1 className="text-lg font-semibold">PaperLens</h1>
           <button
             onClick={startNewSession}
@@ -174,76 +196,82 @@ export default function Home() {
         </div>
       </aside>
 
-      <div className="flex-1">
-        <header className="border-b border-neutral-200 bg-white px-6 py-4">
+      <div className="flex h-full flex-1 flex-col overflow-hidden">
+        <header className="shrink-0 border-b border-neutral-200 bg-white px-6 py-4">
           <p className="text-sm text-neutral-500">Upload a paper and ask questions about it.</p>
         </header>
 
-        <main className="mx-auto flex max-w-3xl flex-col gap-6 p-6">
-          <section className="rounded-lg border border-neutral-200 bg-white p-4">
-            <label className="block text-sm font-medium text-neutral-700">Upload a paper (PDF or TXT)</label>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".pdf,.txt"
-              onChange={handleUpload}
-              disabled={uploading}
-              className="mt-2 block w-full text-sm file:mr-4 file:rounded-md file:border-0 file:bg-neutral-900 file:px-4 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-neutral-700"
-            />
-            {uploading && <p className="mt-2 text-sm text-neutral-500">Uploading &amp; indexing…</p>}
-            {papers.length > 0 && (
-              <ul className="mt-3 flex flex-wrap gap-2">
-                {papers.map((title, i) => (
-                  <li
-                    key={i}
-                    className="flex items-center gap-1.5 rounded-full bg-neutral-100 px-3 py-1 text-xs text-neutral-700"
-                  >
-                    {title}
-                    <button
-                      onClick={() => handleDeletePaper(title)}
-                      disabled={deletingTitle === title}
-                      aria-label={`Delete ${title}`}
-                      title={`Delete ${title}`}
-                      className="text-neutral-400 hover:text-red-600 disabled:opacity-40"
+        <main className="flex-1 overflow-y-auto">
+          <div className="mx-auto flex max-w-3xl flex-col gap-6 p-6">
+            <section className="rounded-lg border border-neutral-200 bg-white p-4">
+              <label className="block text-sm font-medium text-neutral-700">Upload a paper (PDF or TXT)</label>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".pdf,.txt"
+                onChange={handleUpload}
+                disabled={uploading}
+                className="mt-2 block w-full text-sm file:mr-4 file:rounded-md file:border-0 file:bg-neutral-900 file:px-4 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-neutral-700"
+              />
+              {uploading && <p className="mt-2 text-sm text-neutral-500">Uploading &amp; indexing…</p>}
+              {papers.length > 0 && (
+                <ul className="mt-3 flex flex-wrap gap-2">
+                  {papers.map((title, i) => (
+                    <li
+                      key={i}
+                      className="flex items-center gap-1.5 rounded-full bg-neutral-100 px-3 py-1 text-xs text-neutral-700"
                     >
-                      {deletingTitle === title ? "…" : "×"}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+                      {title}
+                      <button
+                        onClick={() => handleDeletePaper(title)}
+                        disabled={deletingTitle === title}
+                        aria-label={`Delete ${title}`}
+                        title={`Delete ${title}`}
+                        className="text-neutral-400 hover:text-red-600 disabled:opacity-40"
+                      >
+                        {deletingTitle === title ? "…" : "×"}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
 
-          {error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
-          )}
-
-          <section className="flex min-h-[320px] flex-col gap-4 rounded-lg border border-neutral-200 bg-white p-4">
-            {loadingSession && <p className="text-sm text-neutral-400">Loading session…</p>}
-            {!loadingSession && messages.length === 0 && (
-              <p className="text-sm text-neutral-400">Upload a paper, then ask a question to get started.</p>
+            {error && (
+              <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
             )}
-            {messages.map((m, i) => (
-              <div key={i} className={m.role === "user" ? "self-end text-right" : "self-start"}>
-                <div
-                  className={
-                    m.role === "user"
-                      ? "inline-block rounded-lg bg-neutral-900 px-3 py-2 text-sm text-white"
-                      : "inline-block rounded-lg bg-neutral-100 px-3 py-2 text-sm"
-                  }
-                >
-                  {m.content}
+
+            <section className="flex min-h-[320px] flex-col gap-4 rounded-lg border border-neutral-200 bg-white p-4">
+              {loadingSession && <p className="text-sm text-neutral-400">Loading session…</p>}
+              {!loadingSession && messages.length === 0 && (
+                <p className="text-sm text-neutral-400">Upload a paper, then ask a question to get started.</p>
+              )}
+              {messages.map((m, i) => (
+                <div key={i} className={m.role === "user" ? "self-end text-right" : "self-start"}>
+                  {m.role === "user" ? (
+                    <div className="inline-block rounded-lg bg-neutral-900 px-3 py-2 text-sm text-white">
+                      {m.content}
+                    </div>
+                  ) : (
+                    <div className="prose prose-sm prose-neutral inline-block max-w-none rounded-lg bg-neutral-100 px-3 py-2 prose-p:my-1 prose-ul:my-1 prose-ol:my-1 prose-pre:my-2">
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                        {m.content || (asking && i === messages.length - 1 ? "…" : "")}
+                      </ReactMarkdown>
+                    </div>
+                  )}
+                  {m.sources && m.sources.length > 0 && (
+                    <div className="mt-1 text-xs text-neutral-400">
+                      Sources: {Array.from(new Set(m.sources.map((s) => s.title))).join(", ")}
+                    </div>
+                  )}
                 </div>
-                {m.sources && m.sources.length > 0 && (
-                  <div className="mt-1 text-xs text-neutral-400">
-                    Sources: {Array.from(new Set(m.sources.map((s) => s.title))).join(", ")}
-                  </div>
-                )}
-              </div>
-            ))}
-          </section>
+              ))}
+            </section>
+          </div>
+        </main>
 
-          <form onSubmit={handleAsk} className="flex gap-2">
+        <div className="shrink-0 border-t border-neutral-200 bg-white p-4">
+          <form onSubmit={handleAsk} className="mx-auto flex max-w-3xl gap-2">
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -259,7 +287,7 @@ export default function Home() {
               {asking ? "Asking…" : "Ask"}
             </button>
           </form>
-        </main>
+        </div>
       </div>
     </div>
   );
