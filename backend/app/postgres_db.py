@@ -20,8 +20,19 @@ def _connect() -> Iterator[psycopg.Connection]:
         raise ValueError("SUPABASE_DB_URL must be a PostgreSQL URI with a URL-encoded password")
     try:
         conn = psycopg.connect(url, row_factory=dict_row, connect_timeout=10, sslmode="require")
-    except psycopg.Error:
-        raise RuntimeError("Could not connect to Supabase. Check the connection string and database availability.") from None
+    except psycopg.Error as exc:
+        message = str(exc).lower()
+        if "password authentication failed" in message or "tenant or user not found" in message:
+            reason = "authentication failed; check the database password and pooler username"
+        elif "could not translate host name" in message or "failed to resolve host" in message:
+            reason = "the database hostname could not be resolved"
+        elif "network is unreachable" in message or "no route to host" in message:
+            reason = "the database network is unreachable; use Supabase's session pooler for IPv4"
+        elif "timeout" in message or "timed out" in message:
+            reason = "the database connection timed out; check the pooler address and network restrictions"
+        else:
+            reason = "check the session pooler connection string and database availability"
+        raise RuntimeError(f"Could not connect to Supabase: {reason}.") from None
     with conn:
         yield conn
 

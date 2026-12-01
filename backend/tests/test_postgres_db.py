@@ -29,6 +29,24 @@ class PostgresConnectionTests(unittest.TestCase):
                     pass
         self.assertNotIn("secret", str(error.exception))
 
+    def test_connection_errors_indicate_safe_reason(self):
+        url = "postgresql://user:secret@host/db"
+        cases = [
+            ("password authentication failed for user secret", "authentication failed"),
+            ("failed to resolve host secret", "hostname could not be resolved"),
+            ("network is unreachable secret", "session pooler for IPv4"),
+            ("connection timed out secret", "connection timed out"),
+        ]
+        for detail, expected in cases:
+            with self.subTest(expected=expected), patch.object(
+                postgres_db, "get_settings", return_value=Mock(supabase_db_url=url)
+            ), patch.object(postgres_db.psycopg, "connect", side_effect=psycopg.OperationalError(detail)):
+                with self.assertRaises(RuntimeError) as error:
+                    with postgres_db._connect():
+                        pass
+                self.assertIn(expected, str(error.exception))
+                self.assertNotIn("secret", str(error.exception))
+
 
 if __name__ == "__main__":
     unittest.main()
