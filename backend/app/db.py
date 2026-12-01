@@ -76,6 +76,19 @@ def delete_paper(session_id: str, title: str) -> None:
         conn.execute("DELETE FROM papers WHERE session_id = ? AND title = ?", (session_id, title))
 
 
+def delete_session(session_id: str) -> bool:
+    """Delete a session and all its papers/messages. Returns True if the session existed."""
+    with _connect() as conn:
+        exists = conn.execute("SELECT 1 FROM sessions WHERE id = ?", (session_id,)).fetchone()
+        if not exists:
+            return False
+        # Respect the foreign key constraints: delete dependents before the session row.
+        conn.execute("DELETE FROM messages WHERE session_id = ?", (session_id,))
+        conn.execute("DELETE FROM papers WHERE session_id = ?", (session_id,))
+        conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
+        return True
+
+
 def record_message(session_id: str, role: str, content: str, sources: list[dict] | None = None) -> None:
     with _connect() as conn:
         conn.execute(

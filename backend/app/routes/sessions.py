@@ -1,7 +1,9 @@
 from fastapi import APIRouter, HTTPException
 
+from app.db import delete_session as db_delete_session
 from app.db import get_messages, list_sessions
 from app.models import SessionMessagesResponse, SessionSummary
+from app.vector_store import delete_session as vs_delete_session
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 
@@ -23,3 +25,12 @@ async def get_session_messages(session_id: str) -> SessionMessagesResponse:
         if session_id not in known_ids:
             raise HTTPException(status_code=404, detail="Unknown session")
     return SessionMessagesResponse(session_id=session_id, messages=messages)
+
+
+@router.delete("/{session_id}")
+async def delete_session(session_id: str) -> dict:
+    """Delete a session, its papers/messages, and its vector store collection."""
+    if not db_delete_session(session_id):
+        raise HTTPException(status_code=404, detail="Unknown session")
+    vs_delete_session(session_id)
+    return {"deleted": session_id}

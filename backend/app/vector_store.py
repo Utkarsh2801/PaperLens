@@ -102,3 +102,10 @@ def delete_paper(session_id: str, title: str) -> bool:
         return False
     _qdrant_client.delete(collection_name=collection_name, points_selector=paper_filter)
     return True
+
+
+def delete_session(session_id: str) -> None:
+    """Delete the entire Qdrant collection backing a session, if it exists."""
+    collection_name = _collection_name(session_id)
+    if _qdrant_client.collection_exists(collection_name):
+        _qdrant_client.delete_collection(collection_name)
