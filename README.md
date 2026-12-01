@@ -14,6 +14,7 @@ A research-paper Q&A assistant with a decoupled
 - Ask for a claim to be checked against current web evidence using Tavily; web
   results are linked separately from paper sources.
 - Resume saved sessions and delete individual papers or entire sessions.
+- Use the sessions drawer on mobile; the sidebar remains visible on desktop.
 
 ## How it works
 
