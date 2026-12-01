@@ -133,3 +133,8 @@ export async function deletePaper(sessionId: string, title: string): Promise<str
   const body = await res.json();
   return body.titles;
 }
+
+export async function deleteSession(sessionId: string): Promise<void> {
+  const res = await fetch(`${API_URL}/sessions/${sessionId}`, { method: "DELETE" });
+  if (!res.ok) throw new Error(await parseError(res));
+}

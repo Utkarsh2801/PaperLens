@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm";
 import {
   askQuestionStream,
   deletePaper,
+  deleteSession,
   getSessionMessages,
   listSessions,
   uploadPaper,
@@ -36,6 +37,7 @@ export default function Home() {
   const [asking, setAsking] = useState(false);
   const [loadingSession, setLoadingSession] = useState(false);
   const [deletingTitle, setDeletingTitle] = useState<string | null>(null);
+  const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -121,6 +123,21 @@ export default function Home() {
     }
   }
 
+  async function handleDeleteSession(id: string, e: React.MouseEvent) {
+    e.stopPropagation(); // don't trigger the parent button's openSession()
+    setDeletingSessionId(id);
+    setError(null);
+    try {
+      await deleteSession(id);
+      if (id === sessionId) startNewSession();
+      await refreshSessions();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete session");
+    } finally {
+      setDeletingSessionId(null);
+    }
+  }
+
   async function handleAsk(e: React.FormEvent) {
     e.preventDefault();
     if (!input.trim() || !sessionId) return;
@@ -178,10 +195,10 @@ export default function Home() {
           )}
           <ul>
             {sessions.map((s) => (
-              <li key={s.session_id}>
+              <li key={s.session_id} className="group relative border-b border-neutral-100">
                 <button
                   onClick={() => openSession(s.session_id)}
-                  className={`block w-full border-b border-neutral-100 px-4 py-3 text-left text-sm hover:bg-neutral-50 ${
+                  className={`block w-full px-4 py-3 pr-9 text-left text-sm hover:bg-neutral-50 ${
                     s.session_id === sessionId ? "bg-neutral-100" : ""
                   }`}
                 >
@@ -189,6 +206,15 @@ export default function Home() {
                   {s.last_message_preview && (
                     <div className="mt-0.5 truncate text-xs text-neutral-400">{s.last_message_preview}</div>
                   )}
+                </button>
+                <button
+                  onClick={(e) => handleDeleteSession(s.session_id, e)}
+                  disabled={deletingSessionId === s.session_id}
+                  aria-label={`Delete session ${sessionLabel(s)}`}
+                  title="Delete session"
+                  className="absolute right-2 top-3 rounded-full px-1.5 text-neutral-300 opacity-0 hover:text-red-600 focus:opacity-100 disabled:opacity-40 group-hover:opacity-100"
+                >
+                  {deletingSessionId === s.session_id ? "…" : "×"}
                 </button>
               </li>
             ))}
