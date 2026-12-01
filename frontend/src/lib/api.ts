@@ -9,6 +9,8 @@ export interface UploadResponse {
 export interface SourceChunk {
   title: string;
   snippet: string;
+  url?: string | null;
+  published_date?: string | null;
 }
 
 export interface ChatResponse {

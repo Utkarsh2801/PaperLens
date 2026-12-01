@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     openai_api_key: str
     qdrant_url: str
     qdrant_api_key: str
+    tavily_api_key: str = ""
 
     chat_model: str = "gpt-4o-mini"
     embedding_model: str = "text-embedding-3-small"

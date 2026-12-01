@@ -3,6 +3,7 @@ uvicorn[standard]==0.37.0
 python-dotenv==1.1.0
 pydantic-settings==2.6.1
 python-multipart==0.0.17
+httpx
 
 # AI stack
 langchain

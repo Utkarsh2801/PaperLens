@@ -286,8 +286,24 @@ export default function Home() {
                     </div>
                   )}
                   {m.sources && m.sources.length > 0 && (
-                    <div className="mt-1 text-xs text-neutral-400">
-                      Sources: {Array.from(new Set(m.sources.map((s) => s.title))).join(", ")}
+                    <div className="mt-1 space-y-1 text-xs text-neutral-500">
+                      {m.sources.some((s) => !s.url) && (
+                        <div>Paper sources: {Array.from(new Set(m.sources.filter((s) => !s.url).map((s) => s.title))).join(", ")}</div>
+                      )}
+                      {m.sources.some((s) => s.url) && (
+                        <div>
+                          Web sources:{" "}
+                          {Array.from(new Map(m.sources.filter((s) => s.url).map((s) => [s.url, s])).values()).map((source, index) => (
+                            <span key={source.url}>
+                              {index > 0 && ", "}
+                              <a href={source.url ?? undefined} target="_blank" rel="noopener noreferrer" className="underline hover:text-neutral-800">
+                                {source.title}
+                              </a>
+                              {source.published_date && ` (${source.published_date})`}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -301,7 +317,7 @@ export default function Home() {
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={sessionId ? "Ask something about the paper…" : "Upload a paper first"}
+              placeholder={sessionId ? "Ask about the paper or request a claim check…" : "Upload a paper first"}
               disabled={!sessionId || asking}
               className="flex-1 rounded-lg border border-neutral-300 px-3 py-2 text-sm disabled:bg-neutral-100"
             />

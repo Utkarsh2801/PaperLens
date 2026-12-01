@@ -15,6 +15,8 @@ class ChatRequest(BaseModel):
 class SourceChunk(BaseModel):
     title: str
     snippet: str
+    url: str | None = None
+    published_date: str | None = None
 
 
 class ChatResponse(BaseModel):
