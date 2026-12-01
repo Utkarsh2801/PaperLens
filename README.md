@@ -110,8 +110,3 @@ npx tsc --noEmit
 
 The backend tests use mocks for web search and model calls; they do not prove
 the behavior of a live provider.
-
-## Roadmap (next pieces)
-
-- `/btw` side-channel for off-topic questions
-- URL / ArXiv ID loading in `paper_loader.py`
