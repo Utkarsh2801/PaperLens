@@ -5,6 +5,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterator
 
+from app.config import get_settings
+
 DB_PATH = Path(__file__).resolve().parent.parent / "data" / "paperlens.db"
 
 _SCHEMA = """
@@ -142,3 +144,19 @@ def get_messages(session_id: str) -> list[dict]:
             }
             for r in rows
         ]
+
+
+_database_backend = get_settings().database_backend
+if _database_backend == "postgres":
+    from app.postgres_db import (
+        delete_paper,
+        delete_session,
+        ensure_session,
+        get_messages,
+        init_db,
+        list_sessions,
+        record_message,
+        record_paper,
+    )
+elif _database_backend != "sqlite":
+    raise ValueError(f"Unsupported DATABASE_BACKEND: {_database_backend}")

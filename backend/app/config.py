@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     qdrant_url: str
     qdrant_api_key: str
     tavily_api_key: str = ""
+    database_backend: str = "sqlite"
+    supabase_db_url: str = ""
+    allowed_origins: str = "http://localhost:3000"
 
     chat_model: str = "gpt-4o-mini"
     embedding_model: str = "text-embedding-3-small"
